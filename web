@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="PLCulse - منصة إنترنت الأشياء الصناعي لربط أجهزة PLC بالسحابة ومتابعة حالة الماكينات لحظة بلحظة بـ 200 جنيه شهرياً (6.67 جنيه يومياً)." />
+  <title>PLCulse | منصة مراقبة وتحكم الـ PLC السحابية</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    :root {
+      --bg-primary: #060d1f;
+      --bg-secondary: #0b1630;
+      --bg-card: #102042;
+      --border-color: #1e3a6e;
+      --accent-blue: #38bdf8;
+      --accent-green: #10b981;
+      --accent-red: #ef4444;
+      --accent-amber: #f59e0b;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      font-family: 'Cairo', 'Inter', sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+    html[dir="ltr"] body { font-family: 'Inter', 'Cairo', sans-serif; }
+
+    /* Navbar */
+    .navbar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 1rem 5%; background: rgba(6, 13, 31, 0.92);
+      backdrop-filter: blur(12px); border-bottom: 1px solid var(--border-color);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; font-weight: 800; font-size: 1.4rem; color: var(--accent-blue); }
+    .nav-actions { display: flex; align-items: center; gap: 0.75rem; }
+    .btn {
+      padding: 0.6rem 1.25rem; border-radius: 8px; border: none; cursor: pointer;
+      font-family: inherit; font-weight: 700; font-size: 0.95rem; transition: all 0.2s;
+      display: inline-flex; align-items: center; gap: 0.5rem;
+    }
+    .btn-primary { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #041024; }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(56, 189, 248, 0.35); }
+    .btn-outline { background: transparent; border: 1px solid var(--border-color); color: var(--text-main); }
+    .btn-outline:hover { border-color: var(--accent-blue); color: var(--accent-blue); }
+    .btn-danger { background: rgba(239, 68, 68, 0.15); border: 1px solid var(--accent-red); color: #fca5a5; }
+    .btn-danger:hover { background: var(--accent-red); color: #fff; }
+
+    /* Sections */
+    .container { max-width: 1200px; margin: 0 auto; padding: 3.5rem 5%; }
+    .hero {
+      text-align: center; padding: 4.5rem 5% 3.5rem;
+      background: radial-gradient(circle at top, #132a5c 0%, var(--bg-primary) 68%);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .badge-pill {
+      display: inline-block; padding: 0.35rem 1rem; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--accent-blue); font-size: 0.85rem; font-weight: 700; margin-bottom: 1rem;
+    }
+    .hero h1 { font-size: clamp(2rem, 4vw, 3.1rem); font-weight: 800; margin-bottom: 1rem; line-height: 1.25; }
+    .hero p { max-width: 720px; margin: 0 auto 2rem; color: var(--text-muted); font-size: 1.1rem; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.5rem; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1.25rem; }
+
+    .card {
+      background: var(--bg-card); border: 1px solid var(--border-color);
+      border-radius: 14px; padding: 1.5rem; transition: 0.2s;
+    }
+    .card:hover { border-color: rgba(56, 189, 248, 0.5); }
+    .section-title { font-size: 1.85rem; font-weight: 800; margin-bottom: 0.5rem; text-align: center; }
+    .section-sub { color: var(--text-muted); text-align: center; margin-bottom: 2.5rem; }
+
+    /* Pricing Highlight */
+    .price-box {
+      background: linear-gradient(160deg, #0f2552, #09152e);
+      border: 2px solid var(--accent-blue); border-radius: 16px; padding: 2rem; text-align: center;
+    }
+    .price-tag { font-size: 2.8rem; font-weight: 800; color: var(--accent-blue); margin: 0.5rem 0; }
+    .daily-rate {
+      display: inline-block; background: rgba(16, 185, 129, 0.15); color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.4); padding: 0.3rem 0.9rem; border-radius: 999px;
+      font-weight: 700; font-size: 0.9rem; margin-bottom: 1rem;
+    }
+    .feature-list { list-style: none; text-align: start; margin: 1.25rem 0; }
+    .feature-list li { padding: 0.4rem 0; color: var(--text-muted); }
+    .feature-list li::before { content: "✓ "; color: var(--accent-green); font-weight: bold; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(2, 6, 18, 0.85);
+      display: none; align-items: center; justify-content: center; z-index: 200; padding: 1rem;
+    }
+    .modal-backdrop.active { display: flex; }
+    .modal {
+      background: var(--bg-secondary); border: 1px solid var(--border-color);
+      border-radius: 16px; width: 100%; max-width: 440px; padding: 2rem;
+    }
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.9rem; }
+    .form-control {
+      width: 100%; padding: 0.7rem 0.9rem; border-radius: 8px;
+      background: var(--bg-primary); border: 1px solid var(--border-color);
+      color: var(--text-main); font-family: inherit; font-size: 1rem;
+    }
+    .form-control:focus { outline: none; border-color: var(--accent-blue); }
+
+    /* Dashboard */
+    #dashboardView { display: none; padding: 2rem 5%; max-width: 1320px; margin: 0 auto; }
+    .dash-topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 1rem; background: var(--bg-secondary); border: 1px solid var(--border-color);
+      padding: 1rem 1.5rem; border-radius: 14px; margin-bottom: 1.5rem;
+    }
+    .status-pills { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+    .pill {
+      padding: 0.35rem 0.85rem; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 0.4rem;
+    }
+    .pill-online { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .pill-offline { background: rgba(239, 68, 68, 0.16); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .pill-warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.4); }
+
+    /* Machine Cards (PLC Inputs) */
+    .machine-card {
+      background: var(--bg-card); border: 1px solid var(--border-color);
+      border-radius: 14px; padding: 1.25rem; position: relative; overflow: hidden;
+    }
+    .machine-card.running { border-color: rgba(16, 185, 129, 0.6); box-shadow: 0 0 20px rgba(16, 185, 129, 0.08); }
+    .machine-card.stopped { border-color: rgba(239, 68, 68, 0.55); }
+    .machine-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+    .plc-tag { font-size: 0.75rem; background: rgba(56, 189, 248, 0.15); color: var(--accent-blue); padding: 0.2rem 0.55rem; border-radius: 6px; font-weight: 700; }
+    .state-indicator {
+      display: flex; align-items: center; gap: 0.6rem; font-size: 1.25rem; font-weight: 800; margin: 0.5rem 0;
+    }
+    .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+    .running .dot { background: var(--accent-green); box-shadow: 0 0 10px var(--accent-green); }
+    .stopped .dot { background: var(--accent-red); box-shadow: 0 0 10px var(--accent-red); }
+    .running .state-text { color: #34d399; }
+    .stopped .state-text { color: #f87171; }
+
+    /* Output Controls */
+    .control-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 0.85rem 1rem; background: var(--bg-secondary); border: 1px solid var(--border-color);
+      border-radius: 10px; margin-bottom: 0.75rem;
+    }
+    .switch { position: relative; display: inline-block; width: 52px; height: 28px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; cursor: pointer; inset: 0; background-color: #1e293b;
+      transition: .3s; border-radius: 34px; border: 1px solid var(--border-color);
+    }
+    .slider:before {
+      position: absolute; content: ""; height: 20px; width: 20px; left: 3px; bottom: 3px;
+      background-color: white; transition: .3s; border-radius: 50%;
+    }
+    input:checked + .slider { background-color: var(--accent-green); border-color: var(--accent-green); }
+    input:checked + .slider:before { transform: translateX(24px); }
+
+    canvas { width: 100%; height: 170px; background: #071126; border-radius: 10px; border: 1px solid var(--border-color); }
+    details { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 10px; padding: 0.85rem 1rem; margin-top: 1.5rem; }
+    summary { cursor: pointer; font-weight: 700; color: var(--accent-blue); }
+
+    footer {
+      text-align: center; padding: 2rem 5%; border-top: 1px solid var(--border-color);
+      color: var(--text-muted); font-size: 0.9rem; margin-top: 3rem;
+    }
+    .bootcamp-badge {
+      display: inline-block; margin-top: 0.5rem; padding: 0.3rem 0.85rem;
+      background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.3);
+      border-radius: 6px; color: var(--accent-blue); font-weight: 700; font-size: 0.8rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="brand">
+      <svg width="32" height="32" viewBox="0 0 36 36" fill="none">
+        <rect x="3" y="6" width="30" height="24" rx="5" stroke="#38bdf8" stroke-width="2.5"/>
+        <path d="M8 18H13L16 12L20 24L23 18H28" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>PLCulse</span>
+    </div>
+    <div class="nav-actions">
+      <button class="btn btn-outline" id="langToggle" onclick="toggleLang()">EN</button>
+      <button class="btn btn-primary" id="navLoginBtn" onclick="openLoginModal()" data-i18n="nav_login">دخول المنصة</button>
+      <button class="btn btn-danger" id="navLogoutBtn" style="display:none;" onclick="logout()" data-i18n="nav_logout">تسجيل خروج</button>
+    </div>
+  </nav>
+
+  <!-- LANDING PAGE VIEW -->
+  <main id="landingView">
+    <header class="hero">
+      <div class="badge-pill" data-i18n="hero_badge">حلول إنترنت الأشياء الصناعي (IIoT) للمصانع الذكية</div>
+      <h1 data-i18n="hero_title">اربط أجهزة الـ PLC بالسحابة وتابع حالة الماكينات لحظة بلحظة</h1>
+      <p data-i18n="hero_desc">حوّل أي لوحة تحكم PLC تقليدية إلى نظام مراقبة وتحكم ذكي عبر وحدة ESP32 الصناعية. أعطِ مدير الصيانة والفنيين رؤية فورية للماكينات الشغالة والمتوقفة من أي مكان بـ 6.67 جنيه فقط في اليوم.</p>
+      <div style="display:flex; gap:1rem; justify-content:center; flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="openLoginModal()" data-i18n="hero_cta">فتح لوحة تحكم المصنع</button>
+        <a href="#pricing" class="btn btn-outline" style="text-decoration:none;" data-i18n="hero_pricing_btn">باقة الاشتراك اليومي</a>
+      </div>
+    </header>
+
+    <!-- Problem & Solution -->
+    <section class="container">
+      <h2 class="section-title" data-i18n="ps_title">لماذا تحتاج المصانع إلى PLCulse؟</h2>
+      <p class="section-sub" data-i18n="ps_sub">القضاء على الأعطال المفاجئة وتأخر استجابة فرق الصيانة</p>
+      <div class="grid-2">
+        <div class="card" style="border-right: 4px solid var(--accent-red);">
+          <h3 style="color:#fca5a5; margin-bottom:0.6rem;" data-i18n="prob_title">المشكلة في المصانع التقليدية</h3>
+          <p style="color:var(--text-muted);" data-i18n="prob_desc">مخارج الـ PLC معزولة داخل اللوحات الكهربائية؛ لا يعلم مدير الصيانة بتوقف الماكينة إلا بعد تراكم الهالك أو إبلاغ العامل متأخراً، كما أن أنظمة SCADA التقليدية تكلف عشرات الآلاف.</p>
+        </div>
+        <div class="card" style="border-right: 4px solid var(--accent-green);">
+          <h3 style="color:#6ee7b7; margin-bottom:0.6rem;" data-i18n="sol_title">الحل الذكي مع PLCulse</h3>
+          <p style="color:var(--text-muted);" data-i18n="sol_desc">وحدة ربط ذكية (ESP32 Gateway) تقرأ إشارات الـ PLC الرقمية بأمان وترفعها لحظياً إلى لوحة تحكم سحابية متعددة العملاء، مع إمكانية إرسال أوامر تشغيل وإيقاف طوارئ عن بُعد.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="container" style="padding-top:0;">
+      <h2 class="section-title" data-i18n="feat_title">مميزات المنصة والربط الصناعي</h2>
+      <p class="section-sub" data-i18n="feat_sub">مصممة خصيصاً لمديري الصيانة ومهندسي التشغيل</p>
+      <div class="grid-3">
+        <div class="card">
+          <h3 style="color:var(--accent-blue); margin-bottom:0.5rem;" data-i18n="f1_t">قراءة متعددة لمخارج PLC</h3>
+          <p style="color:var(--text-muted);" data-i18n="f1_d">مراقبة 4 خطوط إنتاج وماكينات في نفس اللحظة (شغال / متوقف) مع حساب وقت التشغيل الفعلي لكل ماكينة.</p>
+        </div>
+        <div class="card">
+          <h3 style="color:var(--accent-blue); margin-bottom:0.5rem;" data-i18n="f2_t">أوامر تحكم ثنائية الاتجاه</h3>
+          <p style="color:var(--text-muted);" data-i18n="f2_d">إرسال إشارات تحكم مباشرة لمداخل الـ PLC لإيقاف خط، تصفير إنذار، أو تفعيل وضع الصيانة بضغطة زر.</p>
+        </div>
+        <div class="card">
+          <h3 style="color:var(--accent-blue); margin-bottom:0.5rem;" data-i18n="f3_t">إدارة عدة عملاء ومصانع</h3>
+          <p style="color:var(--text-muted);" data-i18n="f3_d">نظام Multi-Client يتيح لك إدارة أكثر من مصنع أو عميل من نفس المنصة مع عزل كامل لبيانات كل عميل.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing -->
+    <section class="container" id="pricing" style="padding-top:0;">
+      <h2 class="section-title" data-i18n="price_title">نموذج التسعير الاقتصادي للمصانع</h2>
+      <p class="section-sub" data-i18n="price_sub">تكلفة بسيطة محسوبة باليوم تناسب كل الورش والمصانع</p>
+      <div class="grid-2" style="max-width:860px; margin:0 auto;">
+        <div class="price-box">
+          <div style="font-weight:700; color:var(--text-muted);" data-i18n="plan1_name">الباقة الأساسية (وحدة PLC واحدة / 4 ماكينات)</div>
+          <div class="price-tag">200 <span style="font-size:1.1rem;" data-i18n="egp_mo">ج.م / شهرياً</span></div>
+          <div class="daily-rate" data-i18n="daily_67">تعادل 6.67 جنيه فقط في اليوم!</div>
+          <ul class="feature-list">
+            <li data-i18n="p1_1">مراقبة حية لـ 4 مخارج PLC (Inputs)</li>
+            <li data-i18n="p1_2">3 أوامر تحكم عن بُعد (Outputs)</li>
+            <li data-i18n="p1_3">تنبيهات فورية لمدير الصيانة والفني</li>
+            <li data-i18n="p1_4">تحديث لحظي بدون رسوم سيرفر إضافية</li>
+          </ul>
+          <button class="btn btn-primary" style="width:100%; justify-content:center;" onclick="openLoginModal()" data-i18n="start_now">ابدأ المراقبة الآن</button>
+        </div>
+
+        <div class="card" style="display:flex; flex-direction:column; justify-content:center;">
+          <h3 style="color:var(--accent-blue); margin-bottom:0.75rem;" data-i18n="calc_title">حاسبة تكلفة المصنع باليوم</h3>
+          <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom:1rem;" data-i18n="calc_sub">اختر عدد وحدات الـ PLC في مصنعك لحساب التكلفة اليومية والشهرية:</p>
+          <div class="form-group">
+            <label data-i18n="calc_units">عدد وحدات الـ PLC (كل وحدة = 200 ج.م/شهر):</label>
+            <input type="number" id="plcCountInput" class="form-control" value="1" min="1" max="50" oninput="calcCost()" />
+          </div>
+          <div style="background:var(--bg-primary); padding:1rem; border-radius:10px; border:1px solid var(--border-color);">
+            <div style="display:flex; justify-content:space-between; margin-bottom:0.4rem;">
+              <span data-i18n="monthly_lbl">الاشتراك الشهري الإجمالي:</span>
+              <strong id="monthlyCostOut" style="color:var(--accent-blue);">200 ج.م</strong>
+            </div>
+            <div style="display:flex; justify-content:space-between;">
+              <span data-i18n="daily_lbl">التكلفة الفعلية باليوم:</span>
+              <strong id="dailyCostOut" style="color:var(--accent-green);">6.67 ج.م / يوم</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- DASHBOARD VIEW -->
+  <section id="dashboardView">
+    <div class="dash-topbar">
+      <div>
+        <h2 style="font-size:1.35rem; color:var(--accent-blue);" data-i18n="dash_title">مركز مراقبة وتحكم الصيانة (PLC Live)</h2>
+        <div style="font-size:0.85rem; color:var(--text-muted);" id="lastUpdateText">آخر تحديث: في انتظار البيانات...</div>
+      </div>
+
+      <!-- Multi-Client Selector -->
+      <div style="display:flex; flex-wrap:wrap; gap:0.75rem; align-items:center;">
+        <div>
+          <label style="font-size:0.8rem; color:var(--text-muted); display:block;" data-i18n="client_select_lbl">اختر العميل / المصنع:</label>
+          <select id="clientSelector" class="form-control" style="padding:0.45rem 0.75rem;" onchange="switchClient()">
+            <option value="client1">مصنع الدلتا للبلاستيك (PLC-01)</option>
+            <option value="client2">مصنع النيل للصناعات الغذائية (PLC-02)</option>
+            <option value="client3">مصنع السويس للتعبئة والتغليف (PLC-03)</option>
+          </select>
+        </div>
+
+        <div class="status-pills">
+          <span class="pill pill-warn" id="mqttBadge">HiveMQ: جاري الاتصال...</span>
+          <span class="pill pill-offline" id="espBadge">ESP32 Gateway: غير متصل</span>
+          <button class="btn btn-outline" id="simToggleBtn" onclick="toggleSimulation()" style="padding:0.45rem 0.85rem; font-size:0.85rem;">
+            <span data-i18n="sim_off">وضع المحاكاة للعرض: متوقف</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Client Billing & Summary Strip -->
+    <div class="grid-4" style="margin-bottom:1.5rem;">
+      <div class="card" style="padding:1rem;">
+        <div style="font-size:0.82rem; color:var(--text-muted);" data-i18n="kpi_active">الماكينات الشغالة حالياً</div>
+        <div style="font-size:1.7rem; font-weight:800; color:var(--accent-green);" id="kpiRunning">0 / 4</div>
+      </div>
+      <div class="card" style="padding:1rem;">
+        <div style="font-size:0.82rem; color:var(--text-muted);" data-i18n="kpi_stopped">الماكينات المتوقفة</div>
+        <div style="font-size:1.7rem; font-weight:800; color:var(--accent-red);" id="kpiStopped">4 / 4</div>
+      </div>
+      <div class="card" style="padding:1rem;">
+        <div style="font-size:0.82rem; color:var(--text-muted);" data-i18n="kpi_sub">باقة العميل الشهرية</div>
+        <div style="font-size:1.5rem; font-weight:800; color:var(--accent-blue);" id="kpiMonthly">200 ج.م / شهر</div>
+      </div>
+      <div class="card" style="padding:1rem;">
+        <div style="font-size:0.82rem; color:var(--text-muted);" data-i18n="kpi_daily">التكلفة اليومية للعميل</div>
+        <div style="font-size:1.5rem; font-weight:800; color:#fcd34d;" id="kpiDaily">6.67 ج.م / يوم</div>
+      </div>
+    </div>
+
+    <!-- PLC INPUTS (Machine Status Cards) -->
+    <h3 style="margin-bottom:0.85rem; color:var(--accent-blue);" data-i18n="inputs_heading">1. قراءات مخارج الـ PLC (حالة الماكينات - Inputs)</h3>
+    <div class="grid-4" id="machinesGrid" style="margin-bottom:1.75rem;"></div>
+
+    <!-- PLC OUTPUTS (Remote Controls) & Live Chart -->
+    <div class="grid-2">
+      <div class="card">
+        <h3 style="margin-bottom:0.85rem; color:var(--accent-blue);" data-i18n="outputs_heading">2. أوامر التحكم إلى مداخل الـ PLC (Outputs)</h3>
+        <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:1rem;" data-i18n="outputs_sub">تُرسل الأوامر لحظياً إلى ريليهات ESP32 المتصلة بمداخل الـ PLC:</p>
+
+        <div class="control-row">
+          <div>
+            <strong data-i18n="out1_name">تفعيل خط الإنتاج الرئيسي (PLC I0.0)</strong>
+            <div style="font-size:0.8rem; color:var(--text-muted);" data-i18n="out1_desc">إشارة سماح بالتشغيل للوحة التحكم</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="out1Switch" onchange="sendControl('OUT1', this.checked)" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="control-row">
+          <div>
+            <strong data-i18n="out2_name">تشغيل مروحة التبريد / السير (PLC I0.1)</strong>
+            <div style="font-size:0.8rem; color:var(--text-muted);" data-i18n="out2_desc">تحكم مباشر في دائرة التبريد المساعدة</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="out2Switch" onchange="sendControl('OUT2', this.checked)" />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="control-row">
+          <div>
+            <strong data-i18n="out3_name">سرينة إنذار الصيانة / تصفير عطل (PLC I0.2)</strong>
+            <div style="font-size:0.8rem; color:var(--text-muted);" data-i18n="out3_desc">تنبيه الفنيين في صالة الإنتاج أو عمل Reset</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="out3Switch" onchange="sendControl('OUT3', this.checked)" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:0.85rem; color:var(--accent-blue);" data-i18n="chart_heading">مؤشر كفاءة التشغيل اللحظي (عدد الماكينات الشغالة)</h3>
+        <canvas id="liveChart" width="520" height="170"></canvas>
+        <div style="font-size:0.82rem; color:var(--text-muted); margin-top:0.6rem;" id="topicDisplay">
+          MQTT Topic: aimaker/plculse-4829/telemetry
+        </div>
+      </div>
+    </div>
+
+    <!-- Advanced Broker Settings -->
+    <details>
+      <summary data-i18n="adv_settings">إعدادات الربط المتقدمة (Advanced Broker & Topic Settings)</summary>
+      <div class="grid-2" style="margin-top:1rem;">
+        <div class="form-group">
+          <label>HiveMQ Secure WebSocket URL</label>
+          <input type="text" id="brokerUrlInput" class="form-control" value="wss://broker.hivemq.com:8884/mqtt" />
+        </div>
+        <div class="form-group">
+          <label>Namespace Prefix</label>
+          <div style="display:flex; gap:0.5rem;">
+            <input type="text" id="topicBaseInput" class="form-control" value="aimaker/plculse-4829" />
+            <button class="btn btn-primary" onclick="reconnectMqtt()" data-i18n="reconnect_btn">إعادة اتصال</button>
+          </div>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <!-- LOGIN MODAL -->
+  <div class="modal-backdrop" id="loginModal">
+    <div class="modal">
+      <h3 style="margin-bottom:0.4rem; color:var(--accent-blue);" data-i18n="modal_title">دخول مدير الصيانة / العميل</h3>
+      <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:1.25rem;" data-i18n="modal_sub">أدخل بيانات الدخول الخاصة بمنصة PLCulse</p>
+      <div class="form-group">
+        <label data-i18n="user_lbl">اسم المستخدم (Username)</label>
+        <input type="text" id="loginUser" class="form-control" value="admin" />
+      </div>
+      <div class="form-group">
+        <label data-i18n="pass_lbl">كلمة المرور (Password)</label>
+        <input type="password" id="loginPass" class="form-control" value="plc2026" />
+      </div>
+      <div id="loginError" style="color:#f87171; font-size:0.85rem; margin-bottom:0.75rem; display:none;">بيانات الدخول غير صحيحة!</div>
+      <div style="display:flex; gap:0.75rem; justify-content:flex-end;">
+        <button class="btn btn-outline" onclick="closeLoginModal()" data-i18n="cancel_btn">إلغاء</button>
+        <button class="btn btn-primary" onclick="attemptLogin()" data-i18n="confirm_login">تسجيل الدخول</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div>© 2026 PLCulse Industrial IoT. جميع الحقوق محفوظة.</div>
+    <div class="bootcamp-badge">Developed in AI MAKER Bootcamp - CREATIVA x ROBOTECH</div>
+  </footer>
+
+  <script>
+    let currentLang = 'ar';
+    const i18n = {
+      ar: {
+        nav_login: 'دخول المنصة', nav_logout: 'تسجيل خروج',
+        hero_badge: 'حلول إنترنت الأشياء الصناعي (IIoT) للمصانع الذكية',
+        hero_title: 'اربط أجهزة الـ PLC بالسحابة وتابع حالة الماكينات لحظة بلحظة',
+        hero_desc: 'حوّل أي لوحة تحكم PLC تقليدية إلى نظام مراقبة وتحكم ذكي عبر وحدة ESP32 الصناعية. أعطِ مدير الصيانة والفنيين رؤية فورية للماكينات الشغالة والمتوقفة من أي مكان بـ 6.67 جنيه فقط في اليوم.',
+        hero_cta: 'فتح لوحة تحكم المصنع', hero_pricing_btn: 'باقة الاشتراك اليومي',
+        ps_title: 'لماذا تحتاج المصانع إلى PLCulse؟', ps_sub: 'القضاء على الأعطال المفاجئة وتأخر استجابة فرق الصيانة',
+        prob_title: 'المشكلة في المصانع التقليدية',
+        prob_desc: 'مخارج الـ PLC معزولة داخل اللوحات الكهربائية؛ لا يعلم مدير الصيانة بتوقف الماكينة إلا بعد تراكم الهالك أو إبلاغ العامل متأخراً، كما أن أنظمة SCADA التقليدية تكلف عشرات الآلاف.',
+        sol_title: 'الحل الذكي مع PLCulse',
+        sol_desc: 'وحدة ربط ذكية (ESP32 Gateway) تقرأ إشارات الـ PLC الرقمية بأمان وترفعها لحظياً إلى لوحة تحكم سحابية متعددة العملاء، مع إمكانية إرسال أوامر تشغيل وإيقاف طوارئ عن بُعد.',
+        feat_title: 'مميزات المنصة والربط الصناعي', feat_sub: 'مصممة خصيصاً لمديري الصيانة ومهندسي التشغيل',
+        f1_t: 'قراءة متعددة لمخارج PLC', f1_d: 'مراقبة 4 خطوط إنتاج وماكينات في نفس اللحظة (شغال / متوقف) مع حساب وقت التشغيل الفعلي لكل ماكينة.',
+        f2_t: 'أوامر تحكم ثنائية الاتجاه', f2_d: 'إرسال إشارات تحكم مباشرة لمداخل الـ PLC لإيقاف خط، تصفير إنذار، أو تفعيل وضع الصيانة بضغطة زر.',
+        f3_t: 'إدارة عدة عملاء ومصانع', f3_d: 'نظام Multi-Client يتيح لك إدارة أكثر من مصنع أو عميل من نفس المنصة مع عزل كامل لبيانات كل عميل.',
+        price_title: 'نموذج التسعير الاقتصادي للمصانع', price_sub: 'تكلفة بسيطة محسوبة باليوم تناسب كل الورش والمصانع',
+        plan1_name: 'الباقة الأساسية (وحدة PLC واحدة / 4 ماكينات)', egp_mo: 'ج.م / شهرياً',
+        daily_67: 'تعادل 6.67 جنيه فقط في اليوم!',
+        p1_1: 'مراقبة حية لـ 4 مخارج PLC (Inputs)', p1_2: '3 أوامر تحكم عن بُعد (Outputs)',
+        p1_3: 'تنبيهات فورية لمدير الصيانة والفني', p1_4: 'تحديث لحظي بدون رسوم سيرفر إضافية',
+        start_now: 'ابدأ المراقبة الآن', calc_title: 'حاسبة تكلفة المصنع باليوم',
+        calc_sub: 'اختر عدد وحدات الـ PLC في مصنعك لحساب التكلفة اليومية والشهرية:',
+        calc_units: 'عدد وحدات الـ PLC (كل وحدة = 200 ج.م/شهر):',
+        monthly_lbl: 'الاشتراك الشهري الإجمالي:', daily_lbl: 'التكلفة الفعلية باليوم:',
+        dash_title: 'مركز مراقبة وتحكم الصيانة (PLC Live)',
+        client_select_lbl: 'اختر العميل / المصنع:',
+        sim_off: 'وضع المحاكاة للعرض: متوقف', sim_on: 'وضع المحاكاة للعرض: نشط',
+        kpi_active: 'الماكينات الشغالة حالياً', kpi_stopped: 'الماكينات المتوقفة',
+        kpi_sub: 'باقة العميل الشهرية', kpi_daily: 'التكلفة اليومية للعميل',
+        inputs_heading: '1. قراءات مخارج الـ PLC (حالة الماكينات - Inputs)',
+        outputs_heading: '2. أوامر التحكم إلى مداخل الـ PLC (Outputs)',
+        outputs_sub: 'تُرسل الأوامر لحظياً إلى ريليهات ESP32 المتصلة بمداخل الـ PLC:',
+        out1_name: 'تفعيل خط الإنتاج الرئيسي (PLC I0.0)', out1_desc: 'إشارة سماح بالتشغيل للوحة التحكم',
+        out2_name: 'تشغيل مروحة التبريد / السير (PLC I0.1)', out2_desc: 'تحكم مباشر في دائرة التبريد المساعدة',
+        out3_name: 'سرينة إنذار الصيانة / تصفير عطل (PLC I0.2)', out3_desc: 'تنبيه الفنيين في صالة الإنتاج أو عمل Reset',
+        chart_heading: 'مؤشر كفاءة التشغيل اللحظي (عدد الماكينات الشغالة)',
+        adv_settings: 'إعدادات الربط المتقدمة (Advanced Broker & Topic Settings)',
+        reconnect_btn: 'إعادة اتصال', modal_title: 'دخول مدير الصيانة / العميل',
+        modal_sub: 'أدخل بيانات الدخول الخاصة بمنصة PLCulse',
+        user_lbl: 'اسم المستخدم (Username)', pass_lbl: 'كلمة المرور (Password)',
+        cancel_btn: 'إلغاء', confirm_login: 'تسجيل الدخول',
+        running: 'شغالة (RUNNING)', stopped: 'متوقفة (STOPPED)'
+      },
+      en: {
+        nav_login: 'Platform Login', nav_logout: 'Logout',
+        hero_badge: 'Industrial IoT (IIoT) Solution for Smart Factories',
+        hero_title: 'Connect Legacy PLCs to the Cloud & Monitor Machines Live',
+        hero_desc: 'Upgrade any traditional PLC panel into a smart cloud-connected system via our ESP32 Industrial Gateway. Give maintenance managers real-time machine status for only 6.67 EGP/day.',
+        hero_cta: 'Open Factory Dashboard', hero_pricing_btn: 'Daily Pricing Plan',
+        ps_title: 'Why Factories Choose PLCulse?', ps_sub: 'Eliminate unplanned downtime and delayed maintenance response',
+        prob_title: 'The Traditional Factory Problem',
+        prob_desc: 'PLC outputs are trapped inside electrical cabinets; maintenance managers only discover machine stops after scrap piles up, while legacy SCADA systems cost tens of thousands.',
+        sol_title: 'The Smart PLCulse Solution',
+        sol_desc: 'An opto-isolated ESP32 Gateway reads PLC digital outputs safely and streams them live to a multi-client cloud dashboard with instant two-way control.',
+        feat_title: 'Industrial Platform Capabilities', feat_sub: 'Built specifically for maintenance managers & plant engineers',
+        f1_t: 'Multi-Input PLC Monitoring', f1_d: 'Track 4 production lines/machines simultaneously (RUNNING / STOPPED) with real-time uptime counters.',
+        f2_t: 'Two-Way Control Outputs', f2_d: 'Send instant control signals back to PLC inputs to halt a line, reset faults, or trigger maintenance mode.',
+        f3_t: 'Multi-Client Management', f3_d: 'Manage multiple factories and clients from one platform with isolated data streams per client.',
+        price_title: 'Factory-Friendly Daily Pricing', price_sub: 'Transparent daily cost designed for workshops and factories',
+        plan1_name: 'Starter Plan (1 PLC Gateway / 4 Machines)', egp_mo: 'EGP / month',
+        daily_67: 'Equals only 6.67 EGP per day!',
+        p1_1: 'Live monitoring for 4 PLC Outputs (Inputs)', p1_2: '3 Remote Control Relays (Outputs)',
+        p1_3: 'Instant alerts for maintenance engineers', p1_4: 'Zero extra server hosting fees',
+        start_now: 'Start Monitoring Now', calc_title: 'Daily Factory Cost Calculator',
+        calc_sub: 'Select the number of PLC units in your plant to calculate daily & monthly cost:',
+        calc_units: 'Number of PLC Units (200 EGP/month each):',
+        monthly_lbl: 'Total Monthly Subscription:', daily_lbl: 'Actual Daily Cost:',
+        dash_title: 'Maintenance Command & PLC Live Dashboard',
+        client_select_lbl: 'Select Client / Factory:',
+        sim_off: 'Demo Simulation Mode: OFF', sim_on: 'Demo Simulation Mode: ON',
+        kpi_active: 'Active Machines', kpi_stopped: 'Stopped Machines',
+        kpi_sub: 'Client Monthly Plan', kpi_daily: 'Client Daily Cost',
+        inputs_heading: '1. PLC Output Readings (Machine Status - Inputs)',
+        outputs_heading: '2. Remote Commands to PLC Inputs (Outputs)',
+        outputs_sub: 'Commands trigger ESP32 relays wired to PLC digital inputs in real time:',
+        out1_name: 'Main Line Enable (PLC I0.0)', out1_desc: 'Master run permission signal to PLC panel',
+        out2_name: 'Cooling Fan / Conveyor (PLC I0.1)', out2_desc: 'Auxiliary cooling & conveyor relay control',
+        out3_name: 'Maintenance Alarm / Fault Reset (PLC I0.2)', out3_desc: 'Alert floor technicians or reset alarm latch',
+        chart_heading: 'Live Plant Uptime Trend (Active Machines)',
+        adv_settings: 'Advanced Broker & Topic Settings',
+        reconnect_btn: 'Reconnect', modal_title: 'Maintenance / Client Login',
+        modal_sub: 'Enter your PLCulse platform credentials',
+        user_lbl: 'Username', pass_lbl: 'Password',
+        cancel_btn: 'Cancel', confirm_login: 'Sign In',
+        running: 'RUNNING', stopped: 'STOPPED'
+      }
+    };
+
+    function toggleLang() {
+      currentLang = currentLang === 'ar' ? 'en' : 'ar';
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+      document.getElementById('langToggle').textContent = currentLang === 'ar' ? 'EN' : 'عربي';
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (i18n[currentLang][key]) el.textContent = i18n[currentLang][key];
+      });
+      renderMachines();
+    }
+
+    function calcCost() {
+      const units = Math.max(1, parseInt(document.getElementById('plcCountInput').value) || 1);
+      const monthly = units * 200;
+      const daily = (monthly / 30).toFixed(2);
+      document.getElementById('monthlyCostOut').textContent = currentLang === 'ar' ? `${monthly} ج.م` : `${monthly} EGP`;
+      document.getElementById('dailyCostOut').textContent = currentLang === 'ar' ? `${daily} ج.م / يوم` : `${daily} EGP / day`;
+    }
+
+    const clientsData = {
+      client1: {
+        name: 'مصنع الدلتا للبلاستيك',
+        units: 1,
+        machines: [
+          { id: 'IN1', plcPin: 'Q0.0', nameAr: 'ماكينة الحقن #1', nameEn: 'Injection Molder #1', state: 0, uptime: 142 },
+          { id: 'IN2', plcPin: 'Q0.1', nameAr: 'خط السحب والتبريد #2', nameEn: 'Extruder Line #2', state: 0, uptime: 98 },
+          { id: 'IN3', plcPin: 'Q0.2', nameAr: 'مكبس التشكيل #3', nameEn: 'Hydraulic Press #3', state: 0, uptime: 210 },
+          { id: 'IN4', plcPin: 'Q0.3', nameAr: 'وحدة التعبئة الآلية #4', nameEn: 'Auto Packer #4', state: 0, uptime: 64 }
+        ],
+        outputs: { OUT1: 0, OUT2: 0, OUT3: 0 }
+      },
+      client2: {
+        name: 'مصنع النيل للصناعات الغذائية',
+        units: 2,
+        machines: [
+          { id: 'IN1', plcPin: 'Q0.0', nameAr: 'خط البسترة الرئيسي', nameEn: 'Main Pasteurizer', state: 1, uptime: 320 },
+          { id: 'IN2', plcPin: 'Q0.1', nameAr: 'ماكينة التعبئة السائلة', nameEn: 'Liquid Filler #1', state: 1, uptime: 295 },
+          { id: 'IN3', plcPin: 'Q0.2', nameAr: 'فرن التجفيف الحراري', nameEn: 'Thermal Dryer #2', state: 0, uptime: 180 },
+          { id: 'IN4', plcPin: 'Q0.3', nameAr: 'سير الفحص والوزن', nameEn: 'Checkweigher Conveyor', state: 1, uptime: 410 }
+        ],
+        outputs: { OUT1: 1, OUT2: 1, OUT3: 0 }
+      },
+      client3: {
+        name: 'مصنع السويس للتعبئة والتغليف',
+        units: 1,
+        machines: [
+          { id: 'IN1', plcPin: 'Q0.0', nameAr: 'مقص الكرتون الآلي', nameEn: 'Auto Die-Cutter', state: 1, uptime: 190 },
+          { id: 'IN2', plcPin: 'Q0.1', nameAr: 'ماكينة الطباعة فليكسو', nameEn: 'Flexo Printer #1', state: 0, uptime: 112 },
+          { id: 'IN3', plcPin: 'Q0.2', nameAr: 'وحدة اللصق والطي', nameEn: 'Folder Gluer #2', state: 1, uptime: 240 },
+          { id: 'IN4', plcPin: 'Q0.3', nameAr: 'مكبس بالات الهالك', nameEn: 'Scrap Baler #4', state: 0, uptime: 55 }
+        ],
+        outputs: { OUT1: 1, OUT2: 0, OUT3: 0 }
+      }
+    };
+
+    let activeClientId = 'client1';
+    let historyPoints = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    let simInterval = null;
+
+    function switchClient() {
+      activeClientId = document.getElementById('clientSelector').value;
+      const c = clientsData[activeClientId];
+      document.getElementById('out1Switch').checked = !!c.outputs.OUT1;
+      document.getElementById('out2Switch').checked = !!c.outputs.OUT2;
+      document.getElementById('out3Switch').checked = !!c.outputs.OUT3;
+      const monthly = c.units * 200;
+      const daily = (monthly / 30).toFixed(2);
+      document.getElementById('kpiMonthly').textContent = currentLang === 'ar' ? `${monthly} ج.م / شهر` : `${monthly} EGP / mo`;
+      document.getElementById('kpiDaily').textContent = currentLang === 'ar' ? `${daily} ج.م / يوم` : `${daily} EGP / day`;
+      renderMachines();
+    }
+
+    function renderMachines() {
+      const c = clientsData[activeClientId];
+      const grid = document.getElementById('machinesGrid');
+      grid.innerHTML = '';
+      let runningCount = 0;
+
+      c.machines.forEach(m => {
+        const isRun = Number(m.state) === 1;
+        if (isRun) runningCount++;
+        const title = currentLang === 'ar' ? m.nameAr : m.nameEn;
+        const statusLabel = isRun ? i18n[currentLang].running : i18n[currentLang].stopped;
+        const uptimeLabel = currentLang === 'ar' ? `ساعات التشغيل: ${m.uptime} س` : `Runtime: ${m.uptime} hrs`;
+
+        grid.innerHTML += `
+          <div class="machine-card ${isRun ? 'running' : 'stopped'}">
+            <div class="machine-header">
+              <span class="plc-tag">PLC ${m.plcPin} (${m.id})</span>
+              <span style="font-size:0.78rem; color:var(--text-muted);">${uptimeLabel}</span>
+            </div>
+            <div style="font-weight:700; font-size:1.05rem;">${title}</div>
+            <div class="state-indicator">
+              <span class="dot"></span>
+              <span class="state-text">${statusLabel}</span>
+            </div>
+          </div>
+        `;
+      });
+
+      document.getElementById('kpiRunning').textContent = `${runningCount} / 4`;
+      document.getElementById('kpiStopped').textContent = `${4 - runningCount} / 4`;
+      historyPoints.push(runningCount);
+      if (historyPoints.length > 15) historyPoints.shift();
+      drawChart();
+    }
+
+    function drawChart() {
+      const canvas = document.getElementById('liveChart');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      ctx.strokeStyle = '#1e3a6e';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = h - 20 - (i * (h - 40) / 4);
+        ctx.beginPath(); ctx.moveTo(30, y); ctx.lineTo(w - 15, y); ctx.stroke();
+        ctx.fillStyle = '#94a3b8'; ctx.font = '11px sans-serif';
+        ctx.fillText(i, 12, y + 4);
+      }
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      historyPoints.forEach((val, idx) => {
+        const x = 30 + (idx * (w - 50) / Math.max(1, historyPoints.length - 1));
+        const y = h - 20 - (val * (h - 40) / 4);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    function openLoginModal() { document.getElementById('loginModal').classList.add('active'); }
+    function closeLoginModal() { document.getElementById('loginModal').classList.remove('active'); }
+    function attemptLogin() {
+      const u = document.getElementById('loginUser').value.trim();
+      const p = document.getElementById('loginPass').value.trim();
+      if (u === 'admin' && p === 'plc2026') {
+        closeLoginModal();
+        document.getElementById('landingView').style.display = 'none';
+        document.getElementById('dashboardView').style.display = 'block';
+        document.getElementById('navLoginBtn').style.display = 'none';
+        document.getElementById('navLogoutBtn').style.display = 'inline-flex';
+        switchClient();
+        connectMqtt();
+      } else {
+        document.getElementById('loginError').style.display = 'block';
+      }
+    }
+    function logout() {
+      document.getElementById('dashboardView').style.display = 'none';
+      document.getElementById('landingView').style.display = 'block';
+      document.getElementById('navLoginBtn').style.display = 'inline-flex';
+      document.getElementById('navLogoutBtn').style.display = 'none';
+    }
+
+    function toggleSimulation() {
+      const btn = document.getElementById('simToggleBtn');
+      if (simInterval) {
+        clearInterval(simInterval);
+        simInterval = null;
+        btn.innerHTML = `<span data-i18n="sim_off">${i18n[currentLang].sim_off}</span>`;
+      } else {
+        btn.innerHTML = `<span data-i18n="sim_on">${i18n[currentLang].sim_on}</span>`;
+        simInterval = setInterval(() => {
+          const c = clientsData[activeClientId];
+          const randIdx = Math.floor(Math.random() * c.machines.length);
+          c.machines[randIdx].state = c.machines[randIdx].state ? 0 : 1;
+          if (c.machines[randIdx].state) c.machines[randIdx].uptime += 1;
+          document.getElementById('lastUpdateText').textContent =
+            (currentLang === 'ar' ? 'آخر تحديث (محاكاة): ' : 'Last update (Sim): ') + new Date().toLocaleTimeString();
+          renderMachines();
+        }, 2000);
+      }
+    }
+
+    let mqttClient = null;
+    function connectMqtt() {
+      if (mqttClient) { try { mqttClient.end(); } catch (e) {} }
+      const url = document.getElementById('brokerUrlInput').value.trim();
+      const base = document.getElementById('topicBaseInput').value.trim();
+      document.getElementById('topicDisplay').textContent = `MQTT Topic: ${base}/telemetry`;
+
+      const clientId = 'web-plculse-' + Math.random().toString(16).substring(2, 6);
+      mqttClient = mqtt.connect(url, { clientId, clean: true, reconnectPeriod: 3000 });
+
+      mqttClient.on('connect', () => {
+        const badge = document.getElementById('mqttBadge');
+        badge.className = 'pill pill-online';
+        badge.textContent = 'HiveMQ Cloud: متصل';
+        mqttClient.subscribe(`${base}/telemetry`);
+        mqttClient.subscribe(`${base}/status`);
+      });
+
+      mqttClient.on('reconnect', () => {
+        const badge = document.getElementById('mqttBadge');
+        badge.className = 'pill pill-warn';
+        badge.textContent = 'HiveMQ: جاري إعادة الاتصال...';
+      });
+
+      mqttClient.on('message', (topic, payload) => {
+        const msg = payload.toString();
+        const espBadge = document.getElementById('espBadge');
+
+        if (topic.endsWith('/status')) {
+          if (msg === 'online') {
+            espBadge.className = 'pill pill-online';
+            espBadge.textContent = 'ESP32 Gateway: متصل (Online)';
+          } else {
+            espBadge.className = 'pill pill-offline';
+            espBadge.textContent = 'ESP32 Gateway: غير متصل';
+          }
+        }
+
+        if (topic.endsWith('/telemetry')) {
+          try {
+            const data = JSON.parse(msg);
+            espBadge.className = 'pill pill-online';
+            espBadge.textContent = 'ESP32 Gateway: متصل (Online)';
+            const c1 = clientsData.client1;
+            if (typeof data.in1 !== 'undefined') c1.machines[0].state = data.in1;
+            if (typeof data.in2 !== 'undefined') c1.machines[1].state = data.in2;
+            if (typeof data.in3 !== 'undefined') c1.machines[2].state = data.in3;
+            if (typeof data.in4 !== 'undefined') c1.machines[3].state = data.in4;
+            if (typeof data.out1 !== 'undefined') { c1.outputs.OUT1 = data.out1; if (activeClientId === 'client1') document.getElementById('out1Switch').checked = !!data.out1; }
+            if (typeof data.out2 !== 'undefined') { c1.outputs.OUT2 = data.out2; if (activeClientId === 'client1') document.getElementById('out2Switch').checked = !!data.out2; }
+            if (typeof data.out3 !== 'undefined') { c1.outputs.OUT3 = data.out3; if (activeClientId === 'client1') document.getElementById('out3Switch').checked = !!data.out3; }
+
+            document.getElementById('lastUpdateText').textContent =
+              (currentLang === 'ar' ? 'آخر قراءة من الـ PLC: ' : 'Last PLC reading: ') + new Date().toLocaleTimeString();
+            if (activeClientId === 'client1') renderMachines();
+          } catch (e) { console.error('JSON parse error', e); }
+        }
+      });
+    }
+
+    function reconnectMqtt() { connectMqtt(); }
+
+    function sendControl(outKey, stateBool) {
+      const val = stateBool ? 1 : 0;
+      clientsData[activeClientId].outputs[outKey] = val;
+      const base = document.getElementById('topicBaseInput').value.trim();
+      if (mqttClient && mqttClient.connected && activeClientId === 'client1') {
+        mqttClient.publish(`${base}/control`, `${outKey}:${val}`);
+      }
+    }
+  </script>
+</body>
+</html>
